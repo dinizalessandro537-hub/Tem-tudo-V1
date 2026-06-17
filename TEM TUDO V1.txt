@@ -1,0 +1,186 @@
+﻿local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LP = Players.LocalPlayer
+
+-- ==========================================
+-- CONFIGURAÇÕES INICIAIS DA ESTRADA
+-- ==========================================
+local roadConfig = {
+   enabled = false,
+   shapeIndex = 1,
+   shapes = {"Bloco", "Cilindro", "Bola"},
+   width = 10,
+   depth = 10,
+   offsetY = -3.5
+}
+
+-- ==========================================
+-- INTERFACE GRÁFICA (UI EXCLUSIVA)
+-- ==========================================
+local targetGui = nil
+pcall(function() targetGui = gethui() end)
+if not targetGui then pcall(function() targetGui = game:GetService("CoreGui") end) end
+if not targetGui then targetGui = LP:WaitForChild("PlayerGui", 10) end
+
+local oldPanel = targetGui:FindFirstChild("EstradaPainelUI")
+if oldPanel then oldPanel:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui", targetGui)
+ScreenGui.Name = "EstradaPainelUI"
+ScreenGui.ResetOnSpawn = false
+
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.fromOffset(320, 360)
+Main.Position = UDim2.new(0.5, -160, 0.5, -180)
+Main.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+Main.Active = true
+Main.Draggable = true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", Main).Color = Color3.fromRGB(0, 150, 255)
+
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "🛣️ CONFIGURAÇÃO DE ESTRADA"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+
+local function createLabelAndInput(parent, yPos, text, defaultValue, callback)
+   local Label = Instance.new("TextLabel", parent)
+   Label.Size = UDim2.new(0.5, -10, 0, 30)
+   Label.Position = UDim2.new(0, 15, 0, yPos)
+   Label.BackgroundTransparency = 1
+   Label.Text = text
+   Label.TextColor3 = Color3.new(1, 1, 1)
+   Label.Font = Enum.Font.GothamMedium
+   Label.TextSize = 12
+   Label.TextXAlignment = Enum.TextXAlignment.Left
+
+   local Input = Instance.new("TextBox", parent)
+   Input.Size = UDim2.new(0.4, 0, 0, 30)
+   Input.Position = UDim2.new(0.5, 5, 0, yPos)
+   Input.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+   Input.TextColor3 = Color3.new(1, 1, 1)
+   Input.Font = Enum.Font.GothamBold
+   Input.TextSize = 12
+   Input.Text = tostring(defaultValue)
+   Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 5)
+
+   Input.FocusLost:Connect(function()
+       local num = tonumber(Input.Text)
+       if num then
+           callback(num)
+       else
+           Input.Text = tostring(defaultValue) -- Reverte se o usuário digitar letras
+       end
+   end)
+end
+
+-- Botão de Ligar/Desligar
+local ToggleBtn = Instance.new("TextButton", Main)
+ToggleBtn.Size = UDim2.new(1, -30, 0, 40)
+ToggleBtn.Position = UDim2.new(0, 15, 0, 50)
+ToggleBtn.Text = "ESTRADA: OFF"
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(40, 50, 60)
+ToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 14
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 6)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+   roadConfig.enabled = not roadConfig.enabled
+   ToggleBtn.Text = roadConfig.enabled and "ESTRADA: ON" or "ESTRADA: OFF"
+   ToggleBtn.BackgroundColor3 = roadConfig.enabled and Color3.fromRGB(0, 150, 255) or Color3.fromRGB(40, 50, 60)
+end)
+
+-- Botão de Alternar Formato
+local ShapeLbl = Instance.new("TextLabel", Main)
+ShapeLbl.Size = UDim2.new(0.5, -10, 0, 30)
+ShapeLbl.Position = UDim2.new(0, 15, 0, 100)
+ShapeLbl.BackgroundTransparency = 1
+ShapeLbl.Text = "Formato:"
+ShapeLbl.TextColor3 = Color3.new(1, 1, 1)
+ShapeLbl.Font = Enum.Font.GothamMedium
+ShapeLbl.TextSize = 12
+ShapeLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local ShapeBtn = Instance.new("TextButton", Main)
+ShapeBtn.Size = UDim2.new(0.4, 0, 0, 30)
+ShapeBtn.Position = UDim2.new(0.5, 5, 0, 100)
+ShapeBtn.Text = roadConfig.shapes[roadConfig.shapeIndex]
+ShapeBtn.BackgroundColor3 = Color3.fromRGB(80, 40, 100)
+ShapeBtn.TextColor3 = Color3.new(1, 1, 1)
+ShapeBtn.Font = Enum.Font.GothamBold
+ShapeBtn.TextSize = 12
+Instance.new("UICorner", ShapeBtn).CornerRadius = UDim.new(0, 5)
+
+ShapeBtn.MouseButton1Click:Connect(function()
+   roadConfig.shapeIndex = roadConfig.shapeIndex + 1
+   if roadConfig.shapeIndex > #roadConfig.shapes then
+       roadConfig.shapeIndex = 1
+   end
+   ShapeBtn.Text = roadConfig.shapes[roadConfig.shapeIndex]
+end)
+
+-- Inputs Numéricos de Dimensão
+createLabelAndInput(Main, 140, "Largura (X):", roadConfig.width, function(val) roadConfig.width = val end)
+createLabelAndInput(Main, 180, "Profundidade (Z):", roadConfig.depth, function(val) roadConfig.depth = val end)
+createLabelAndInput(Main, 220, "Altura Offset (Y):", roadConfig.offsetY, function(val) roadConfig.offsetY = val end)
+
+local Info = Instance.new("TextLabel", Main)
+Info.Size = UDim2.new(1, -30, 0, 40)
+Info.Position = UDim2.new(0, 15, 0, 270)
+Info.BackgroundTransparency = 1
+Info.Text = "Aviso: Valores negativos na Altura geram a estrada abaixo de você."
+Info.TextColor3 = Color3.fromRGB(150, 150, 150)
+Info.Font = Enum.Font.Gotham
+Info.TextSize = 10
+Info.TextWrapped = true
+
+-- ==========================================
+-- MOTOR FÍSICO DA ESTRADA
+-- ==========================================
+local lastSpawnPos = Vector3.new(0, 0, 0)
+
+RunService.Heartbeat:Connect(function()
+   if roadConfig.enabled then
+       local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+       local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+       
+       -- Calcula a distância necessária para não sobrepor muitos blocos
+       local spawnDist = math.max(3, roadConfig.depth * 0.8)
+
+       if hrp and hum and (hrp.Position - lastSpawnPos).Magnitude > spawnDist then
+           lastSpawnPos = hrp.Position
+           
+           local newRoad = Instance.new("Part", workspace)
+           
+           -- Aplicando o formato escolhido
+           local currentShape = roadConfig.shapes[roadConfig.shapeIndex]
+           if currentShape == "Cilindro" then
+               newRoad.Shape = Enum.PartType.Cylinder
+               -- No Roblox, cilindros deitam no eixo X por padrão.
+               newRoad.Size = Vector3.new(roadConfig.depth, roadConfig.width, roadConfig.width)
+               newRoad.Orientation = Vector3.new(0, 0, 90)
+           elseif currentShape == "Bola" then
+               newRoad.Shape = Enum.PartType.Ball
+               newRoad.Size = Vector3.new(roadConfig.width, roadConfig.width, roadConfig.width)
+           else
+               newRoad.Shape = Enum.PartType.Block
+               newRoad.Size = Vector3.new(roadConfig.width, 1, roadConfig.depth)
+           end
+
+           -- Posicionamento da Estrada com o Offset
+           newRoad.Position = hrp.Position + (hum.MoveDirection * (roadConfig.depth / 2)) + Vector3.new(0, roadConfig.offsetY, 0)
+           newRoad.Anchored = true
+           newRoad.BrickColor = BrickColor.new("Dark stone grey")
+           newRoad.Material = Enum.Material.SmoothPlastic
+           
+           -- Destruição automática após 5 segundos
+           task.delay(5, function() 
+               if newRoad then newRoad:Destroy() end 
+           end)
+       end
+   end
+end)
